@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Morbid Mirth — Grim Console</title>
+  <meta name="description" content="An improvised, thematic dark joke generator with a retro-console interface." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Source+Code+Pro:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg-1:#0a0a0c;
+      --bg-2:#141416;
+      --accent:#ff4500;
+      --accent-glow: rgba(255, 69, 0, 0.3);
+      --muted:#7d828d;
+      --screen-bg: #0e1013;
+      --text-color: #e1e3e6;
+      --radius: 12px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; padding:20px; min-height:100vh;
+      display:flex; align-items:center; justify-content:center;
+      font-family: 'Source Code Pro', monospace;
+      background-color: var(--bg-1);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' viewBox='0 0 4 4'%3E%3Cpath fill='%231a1a1a' fill-opacity='0.4' d='M1 3h1v1H1V3zm2-2h1v1H3V1z'%3E%3C/path%3E%3C/svg%3E");
+      color: var(--text-color);
+      overflow-x: hidden;
+    }
+
+    .app{
+      width:100%; max-width:500px; padding:24px;
+      border-radius:18px;
+      background:linear-gradient(160deg, var(--bg-2), var(--bg-1));
+      box-shadow: 0 16px 50px rgba(0,0,0,0.7);
+      border: 1px solid rgba(255,255,255,0.05);
+      position: relative; /* Needed for positioning emojis */
+    }
+
+    /* Floating & Bursting Emojis */
+    .floating-emoji {
+      position: absolute;
+      font-size: 24px;
+      opacity: 0.5;
+      pointer-events: none;
+      text-shadow: 0 0 15px var(--accent-glow);
+      animation: float 8s ease-in-out infinite;
+      transform-origin: center;
+    }
+    .corner-tl { top: 15px; left: 15px; animation-duration: 7s; }
+    .corner-tr { top: 15px; right: 15px; animation-duration: 9s; animation-delay: -2s;}
+    .corner-bl { bottom: 15px; left: 15px; animation-duration: 8s; animation-delay: -4s;}
+    .corner-br { bottom: 15px; right: 15px; animation-duration: 6s; animation-delay: -1s;}
+
+    @keyframes float {
+      0% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-10px) rotate(5deg); }
+      100% { transform: translateY(0px) rotate(0deg); }
+    }
+    
+    @keyframes burstMove1{0%{transform:translate(0,0) scale(1) rotate(0);opacity:0.5}100%{transform:translate(-30px,-50px) scale(1.35) rotate(-20deg);opacity:0}}
+    @keyframes burstMove2{0%{transform:translate(0,0) scale(1) rotate(0);opacity:0.5}100%{transform:translate(30px,-50px) scale(1.35) rotate(20deg);opacity:0}}
+    .burst1{animation:burstMove1 600ms cubic-bezier(.2,.9,.2,1) forwards}
+    .burst2{animation:burstMove2 600ms cubic-bezier(.2,.9,.2,1) forwards}
+    
+    .particle {
+      position: absolute;
+      pointer-events: none;
+      opacity: 0;
+      font-size: 18px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .floating-emoji, .burst1, .burst2, .particle { animation: none !important; display: none; }
+    }
+
+    header{text-align:center; margin-bottom:24px}
+    h1{
+      margin:0; font-size:2.5rem; color:var(--accent);
+      font-family: 'Creepster', cursive;
+      letter-spacing: 3px;
+      text-shadow: 0 0 10px var(--accent-glow);
+    }
+    p.lead{margin:4px 0 0; color:var(--muted); font-size:0.9rem}
+
+    /* JOKE SCREEN */
+    .joke-screen-container { background-color: var(--screen-bg); border-radius: var(--radius); padding: 24px; min-height: 160px; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(0,0,0,0.4); box-shadow: inset 0 2px 10px rgba(0,0,0,0.5); position: relative; overflow: hidden; }
+    #joke { font-size: 1.1rem; line-height: 1.6; text-align: center; color: var(--text-color); text-shadow: 0 0 5px rgba(225, 227, 230, 0.2); }
+    #joke.typing::after { content: '▋'; display: inline-block; animation: blink 0.7s infinite; color: var(--accent); }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* CONTROLS */
+    .controls-panel { margin-top: 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+    #generate { font-size: 1.2rem; font-weight: 600; padding: 14px 24px; border-radius: var(--radius); background: var(--accent); border: none; color: white; cursor: pointer; width: 100%; box-shadow: 0 0 20px var(--accent-glow); transition: all 0.2s ease; }
+    #generate:hover { transform: translateY(-2px); box-shadow: 0 4px 25px var(--accent-glow); }
+    #generate:active { transform: translateY(-1px) scale(0.99); box-shadow: 0 2px 15px var(--accent-glow); }
+    #generate:disabled { cursor: wait; }
+    
+    .secondary-controls { display: flex; gap: 12px; position: relative; }
+    .icon-btn { background: transparent; border: 1px solid rgba(255,255,255,0.1); color: var(--muted); border-radius: 10px; padding: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease; }
+    .icon-btn:hover { background-color: rgba(255,255,255,0.05); color: var(--text-color); border-color: rgba(255,255,255,0.2); }
+    .icon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .icon-btn svg { width: 20px; height: 20px; }
+    .icon-btn.active { color: var(--accent); border-color: var(--accent); }
+
+    /* DATA PANEL (TABS) */
+    .data-panel { margin-top: 24px; background-color: rgba(0,0,0,0.2); border-radius: var(--radius); border: 1px solid rgba(255,255,255,0.05); padding: 16px; }
+    .tabs { display: flex; gap: 8px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+    .tab-btn { padding: 8px 16px; border: none; background: transparent; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s ease; }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-content { padding-top: 16px; max-height: 180px; overflow-y: auto; }
+    .tab-pane { display: none; } .tab-pane.active { display: block; }
+
+    .data-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+    .data-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; font-size: 0.9rem; }
+    .data-item .text { flex: 1; color: #ccc; }
+    .data-item .date { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .data-item button { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: var(--muted); border-radius: 6px; padding: 4px 8px; cursor: pointer; flex-shrink: 0; }
+    .data-item button:hover { background-color: rgba(255,255,255,0.1); color: #fff; }
+
+    /* TOAST */
+    #toast { position: fixed; bottom: -100px; left: 50%; transform: translateX(-50%); background-color: #2a2d33; color: white; padding: 12px 24px; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.4); transition: bottom 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 100; display: flex; align-items: center; gap: 15px;}
+    #toast.show { bottom: 30px; }
+    #toast-undo { background: var(--accent); color: white; border: none; padding: 6px 10px; border-radius: 5px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="floating-emoji corner-tl" id="emoji-tl">💀</div>
+    <div class="floating-emoji corner-tr" id="emoji-tr">🕯️</div>
+    <div class="floating-emoji corner-bl" id="emoji-bl">🕯️</div>
+    <div class="floating-emoji corner-br" id="emoji-br">💀</div>
+    <header>
+      <h1>Morbid Mirth</h1>
+      <p class="lead">A Grim Console for Dark Humor</p>
+    </header>
+
+    <div class="joke-screen-container">
+      <p id="joke" role="status" aria-live="polite"></p>
+    </div>
+
+    <div class="controls-panel">
+      <button id="generate">Summon Joke (G)</button>
+      <div class="secondary-controls">
+        <button id="favBtn" class="icon-btn" title="Favorite (F)" aria-label="Favorite this joke">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path></svg>
+        </button>
+        <button id="copyBtn" class="icon-btn" title="Copy (C)" aria-label="Copy joke to clipboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+        </button>
+        <button id="audioBtn" class="icon-btn" title="Toggle Sound" aria-label="Toggle sound effects">
+          <svg class="audio-on-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+          <svg class="audio-off-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="data-panel">
+      <div class="tabs">
+        <button id="favs-tab" class="tab-btn active">Favorites</button>
+        <button id="history-tab" class="tab-btn">History</button>
+      </div>
+      <div class="tab-content">
+        <div id="favs-pane" class="tab-pane active"> <ul id="favs-list" class="data-list"></ul> </div>
+        <div id="history-pane" class="tab-pane"> <ul id="history-list" class="data-list"></ul> </div>
+      </div>
+    </div>
+    <div id="toast"></div>
+  </main>
+  
+  <script>
+    const DEFAULT_JOKES = [ "I told my girlfriend she was drawing her eyebrows too high. She looked surprised.", "Why do gravediggers make great detectives? Because they know where all the bodies are buried.", "My granddad says getting into a coffin is better than getting out of one. At least you can lie down.", "Parallel lines have so much in common. It’s a shame they’ll never meet.", "What's the difference between my ex-wife and a pit bull? The pit bull eventually let go of my leg."];
+    const LS_KEYS = {FAVS:'mm_console_favs_v3', HISTORY:'mm_console_hist_v3', AUDIO: 'mm_audio_v1'};
+    let favs = loadOrDefault(LS_KEYS.FAVS, []);
+    let history = loadOrDefault(LS_KEYS.HISTORY, []);
+    let currentJoke = '';
+    let isTyping = false;
+    let isAudioEnabled = loadOrDefault(LS_KEYS.AUDIO, false);
+
+    // --- DOM Elements ---
+    const jokeEl = document.getElementById('joke');
+    const generateBtn = document.getElementById('generate');
+    const favBtn = document.getElementById('favBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const audioBtn = document.getElementById('audioBtn');
+    const cornerEmojis = [document.getElementById('emoji-tl'), document.getElementById('emoji-tr'), document.getElementById('emoji-bl'), document.getElementById('emoji-br')];
+    const audioOnIcon = audioBtn.querySelector('.audio-on-icon');
+    const audioOffIcon = audioBtn.querySelector('.audio-off-icon');
+    const favsTab = document.getElementById('favs-tab');
+    const historyTab = document.getElementById('history-tab');
+    const favsPane = document.getElementById('favs-pane');
+    const historyPane = document.getElementById('history-pane');
+    const favsList = document.getElementById('favs-list');
+    const historyList = document.getElementById('history-list');
+    const toastEl = document.getElementById('toast');
+
+
+    // --- UTILITIES ---
+    function loadOrDefault(key, fallback){ try{const r=localStorage.getItem(key);return r?JSON.parse(r):fallback}catch(e){return fallback} }
+    function save(key,val){ localStorage.setItem(key,JSON.stringify(val)) }
+    function randomFrom(arr){ return arr[Math.floor(Math.random()*arr.length)] }
+    
+    function showToast(message, {undoLabel, undoAction, duration=3500} = {}) {
+      toastEl.innerHTML = `<span>${message}</span>` + (undoLabel ? ` <button id="toast-undo">${undoLabel}</button>` : '');
+      toastEl.classList.add('show');
+      if (undoLabel) {
+        document.getElementById('toast-undo').addEventListener('click', () => {
+          if (undoAction) undoAction();
+          toastEl.classList.remove('show');
+        }, {once:true});
+        setTimeout(()=>toastEl.classList.remove('show'), duration);
+      } else {
+        setTimeout(()=>toastEl.classList.remove('show'), 2000);
+      }
+    }
+
+    function playPing(){
+      if (!isAudioEnabled) return;
+      try{
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = 520; g.gain.value = 0.0015;
+        o.connect(g); g.connect(ctx.destination);
+        o.start(); g.gain.exponentialRampToValueAtTime(0.00001, ctx.currentTime + 0.12);
+        o.stop(ctx.currentTime + 0.13);
+      }catch(e){}
+    }
+    
+    // --- ANIMATIONS ---
+    function triggerEmojiBurst() {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      cornerEmojis.forEach((el, idx) => {
+        el.classList.remove('burst1', 'burst2');
+        void el.offsetWidth; // Trigger reflow to restart animation
+        el.classList.add(idx % 2 === 0 ? 'burst1' : 'burst2');
+        el.addEventListener('animationend', () => el.classList.remove('burst1', 'burst2'), { once: true });
+      });
+    }
+    
+    function triggerFavoriteAnimation(targetElement) {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        playPing();
+        const rect = targetElement.getBoundingClientRect();
+        const particles = ['💀', '🦴'];
+        for (let i = 0; i < 10; i++) {
+            const p = document.createElement('div');
+            p.className = 'particle';
+            p.textContent = particles[i % particles.length];
+            p.style.left = `${rect.left + rect.width / 2}px`;
+            p.style.top = `${rect.top + rect.height / 2}px`;
+            document.body.appendChild(p);
+
+            const angle = Math.random() * Math.PI * 2;
+            const distance = Math.random() * 40 + 20;
+            const duration = Math.random() * 500 + 500;
+
+            p.animate([
+                { transform: 'translate(-50%, -50%) scale(0.5)', opacity: 1 },
+                { transform: `translate(calc(-50% + ${Math.cos(angle) * distance}px), calc(-50% + ${Math.sin(angle) * distance}px)) scale(1)`, opacity: 0 }
+            ], { duration, easing: 'cubic-bezier(0.1, 0.9, 0.2, 1)' })
+            .onfinish = () => p.remove();
+        }
+    }
+
+    // --- CORE LOGIC ---
+    function setControlsEnabled(enabled){
+      generateBtn.disabled = !enabled;
+      favBtn.disabled = !enabled;
+      copyBtn.disabled = !enabled;
+      generateBtn.style.opacity = enabled ? 1 : 0.7;
+    }
+
+    function typewriter(text, onComplete) {
+      if (isTyping) { finishInstantly(); return; }
+      isTyping = true;
+      setControlsEnabled(false);
+      jokeEl.textContent = '';
+      jokeEl.classList.add('typing');
+      let i = 0;
+      let timer;
+
+      function finishInstantly(){
+        if(timer) clearInterval(timer);
+        jokeEl.textContent = text;
+        endTyping();
+      }
+      generateBtn.addEventListener('click', finishInstantly, { once: true });
+
+      timer = setInterval(() => {
+        if (i < text.length) {
+          jokeEl.textContent += text.charAt(i++);
+        } else {
+          finishInstantly();
+        }
+      }, 28 + (Math.random() - 0.5) * 15);
+
+      function endTyping(){
+        jokeEl.classList.remove('typing');
+        isTyping = false;
+        setControlsEnabled(true);
+        generateBtn.removeEventListener('click', finishInstantly);
+        if (onComplete) onComplete();
+      }
+    }
+    
+    function handleGenerate() {
+      if (isTyping) { typewriter(currentJoke); return; }
+      playPing();
+      const candidate = randomFrom(DEFAULT_JOKES);
+      currentJoke = candidate;
+      
+      typewriter(candidate, () => {
+        updateFavButton(candidate);
+        history.unshift({text:candidate, ts:Date.now()});
+        if(history.length > 50) history.length=50;
+        save(LS_KEYS.HISTORY, history);
+        renderHistory();
+        triggerEmojiBurst(); // <-- Synced burst!
+      });
+    }
+
+    function copyJokeToClipboard() {
+      if (!currentJoke || isTyping) return;
+
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(currentJoke).then(() => {
+          showToast('Copied!');
+          playPing();
+        }).catch(err => {
+          console.error('Async clipboard copy failed:', err);
+          copyUsingExecCommand(); // Fallback
+        });
+      } else {
+        copyUsingExecCommand(); // Fallback for older browsers
+      }
+    }
+
+    function copyUsingExecCommand() {
+      const textArea = document.createElement('textarea');
+      textArea.value = currentJoke;
+      textArea.style.position = 'fixed';
+      textArea.style.top = '-9999px';
+      textArea.style.left = '-9999px';
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+      try {
+        const successful = document.execCommand('copy');
+        if (successful) {
+          showToast('Copied!');
+          playPing();
+        } else {
+          showToast('Copy failed.');
+        }
+      } catch (err) {
+        showToast('Copy failed.');
+        console.error('Fallback copy failed:', err);
+      }
+      document.body.removeChild(textArea);
+    }
+
+    // --- UI RENDERING ---
+    function updateFavButton(txt){ const isFav = favs.some(f => f.text === txt); favBtn.classList.toggle('active', isFav); }
+    function updateAudioButton(){ audioBtn.classList.toggle('active', isAudioEnabled); audioOnIcon.style.display = isAudioEnabled ? 'block' : 'none'; audioOffIcon.style.display = isAudioEnabled ? 'none' : 'block'; }
+    function renderFavs() { favsList.innerHTML = ''; if(!favs.length){ favsList.innerHTML = '<li><span class="text muted">No favorites yet — save one with (F)!</span></li>'; return; } favs.forEach(f => { const li = document.createElement('li'); li.className = 'data-item'; li.innerHTML = `<span class="text">${f.text}</span><button data-text="${f.text}">Show</button>`; favsList.appendChild(li); }); }
+    function renderHistory() { historyList.innerHTML = ''; if(!history.length){ historyList.innerHTML = '<li><span class="text muted">Your summoned jokes will appear here.</span></li>'; return; } history.forEach(h => { const li = document.createElement('li'); li.className = 'data-item'; li.innerHTML = `<div><div class="text">${h.text}</div><div class="date">${new Date(h.ts).toLocaleString()}</div></div><button data-text="${h.text}">Show</button>`; historyList.appendChild(li); }); }
+
+    // --- EVENT LISTENERS ---
+    generateBtn.addEventListener('click', handleGenerate);
+    document.addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return; const key = e.key.toLowerCase(); if (key === 'g') generateBtn.click(); if (key === 'f') favBtn.click(); if (key === 'c') copyBtn.click(); });
+
+    favBtn.addEventListener('click', () => {
+      if (!currentJoke || isTyping) return;
+      const existingIndex = favs.findIndex(f => f.text === currentJoke);
+      if (existingIndex > -1) {
+        const removed = favs.splice(existingIndex,1)[0];
+        showToast('Favorite removed', { undoLabel: 'Undo', undoAction: ()=> { favs.unshift(removed); save(LS_KEYS.FAVS, favs); renderFavs(); updateFavButton(currentJoke); }});
+        playPing();
+      } else {
+        favs.unshift({text: currentJoke, ts: Date.now()});
+        showToast('Favorite added!');
+        triggerFavoriteAnimation(favBtn); // <-- Favorite burst!
+      }
+      save(LS_KEYS.FAVS, favs); renderFavs(); updateFavButton(currentJoke);
+    });
+
+    copyBtn.addEventListener('click', copyJokeToClipboard);
+    audioBtn.addEventListener('click', () => { isAudioEnabled = !isAudioEnabled; save(LS_KEYS.AUDIO, isAudioEnabled); updateAudioButton(); playPing(); });
+    favsTab.addEventListener('click', () => { favsTab.classList.add('active'); historyTab.classList.remove('active'); favsPane.classList.add('active'); historyPane.classList.remove('active'); });
+    historyTab.addEventListener('click', () => { historyTab.classList.add('active'); favsTab.classList.remove('active'); historyPane.classList.add('active'); favsPane.classList.remove('active'); });
+    document.addEventListener('click', (e) => { if (e.target.matches('.data-item button')) { const jokeText = e.target.dataset.text; if (jokeText && !isTyping) { currentJoke = jokeText; typewriter(jokeText, () => updateFavButton(jokeText)); } } });
+
+    // --- INITIALIZATION ---
+    renderFavs();
+    renderHistory();
+    updateAudioButton();
+    jokeEl.textContent = "Press 'Summon Joke' to begin...";
+  </script>
+</body>
+</html>
+
+
+
